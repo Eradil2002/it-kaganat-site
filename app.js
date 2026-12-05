@@ -39,7 +39,7 @@
   var bar = document.getElementById("quiz-progress");
   var answers = [];
   var idx = 0;
-  var locked = false;
+  var renderedAt = 0;
 
   function setProgress(n) { if (bar) bar.style.width = (n / QUESTIONS.length * 100) + "%"; }
 
@@ -65,6 +65,8 @@
     body.textContent = "";
     setProgress(idx);
     var item = QUESTIONS[idx];
+    var myIdx = idx;
+    renderedAt = Date.now();
     body.appendChild(el("p", "quiz__count", "Вопрос " + (idx + 1) + " из " + QUESTIONS.length));
     var q = el("p", "quiz__q", item.q);
     q.id = "quiz-q";
@@ -78,9 +80,9 @@
       var btn = el("button", null, a[0]);
       btn.type = "button";
       btn.addEventListener("click", function () {
-        if (locked || idx < 0 || idx >= QUESTIONS.length) return;
-        locked = true; // ignore double clicks landing on the next question's buttons
-        setTimeout(function () { locked = false; }, 350);
+        // Ignore the second half of a double click that lands on a freshly rendered question,
+        // and any click from buttons of a question that is no longer shown.
+        if (myIdx !== idx || Date.now() - renderedAt < 160) return;
         answers[idx] = a[1];
         idx += 1;
         if (idx < QUESTIONS.length) renderQuestion(true); else renderResult();
@@ -92,9 +94,7 @@
       var back = el("button", "quiz__back", "Назад");
       back.type = "button";
       back.addEventListener("click", function () {
-        if (locked || idx <= 0) return;
-        locked = true;
-        setTimeout(function () { locked = false; }, 350);
+        if (myIdx !== idx || idx <= 0 || Date.now() - renderedAt < 160) return;
         idx -= 1;
         renderQuestion(true);
       });
@@ -154,6 +154,22 @@
   }
 
   if (body) renderIntro(false);
+
+  /* ---------- Floating contact button: hide over the first screen and the contact form ---------- */
+  var fl = document.querySelector(".wa-float");
+  if (fl && "IntersectionObserver" in window) {
+    var hidden = { hero: true, contact: false, foot: false };
+    var sync = function () { fl.classList.toggle("is-hidden", hidden.hero || hidden.contact || hidden.foot); };
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) { hidden[en.target.dataset.zone] = en.isIntersecting; });
+      sync();
+    }, { threshold: 0.15 });
+    [[".hero", "hero"], ["#contact", "contact"], [".foot", "foot"]].forEach(function (p) {
+      var t = document.querySelector(p[0]);
+      if (t) { t.dataset.zone = p[1]; io.observe(t); }
+    });
+    sync();
+  }
 
   /* ---------- Links that preselect the form ---------- */
   document.querySelectorAll("[data-need]").forEach(function (a) {
