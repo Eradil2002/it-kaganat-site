@@ -1,0 +1,11 @@
+@font-face{font-family:x}
+*{box-sizing:border-box}
+body{margin:0;background:#0A1630;color:#fff;font-family:"DejaVu Sans",sans-serif;position:relative;overflow:hidden}
+.mark{position:absolute;fill:#0D7BE6;opacity:.10}
+.logo{display:flex;align-items:center;gap:16px;font-size:30px;font-weight:700}
+.logo span{width:64px;height:64px;background:#fff;border-radius:14px;display:grid;place-items:center}
+.logo svg{width:36px;height:36px;fill:#0D7BE6}
+.tag{display:inline-block;background:#0D7BE6;color:#fff;font-weight:700;font-size:30px;padding:12px 24px;border-radius:12px}
+h1{margin:0;font-weight:800;letter-spacing:-1px}
+.muted{color:#B7C4DE}
+.layers rect{fill:#0D7BE6}
