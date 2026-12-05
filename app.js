@@ -39,10 +39,11 @@
   var bar = document.getElementById("quiz-progress");
   var answers = [];
   var idx = 0;
+  var locked = false;
 
   function setProgress(n) { if (bar) bar.style.width = (n / QUESTIONS.length * 100) + "%"; }
 
-  function renderIntro() {
+  function renderIntro(focus) {
     body.textContent = "";
     setProgress(0);
     var intro = el("div", "quiz__intro");
@@ -57,6 +58,7 @@
     b.addEventListener("click", function () { answers = []; idx = 0; renderQuestion(true); });
     start.appendChild(b);
     body.appendChild(start);
+    if (focus) b.focus({ preventScroll: true });
   }
 
   function renderQuestion(focus) {
@@ -76,6 +78,9 @@
       var btn = el("button", null, a[0]);
       btn.type = "button";
       btn.addEventListener("click", function () {
+        if (locked || idx < 0 || idx >= QUESTIONS.length) return;
+        locked = true; // ignore double clicks landing on the next question's buttons
+        setTimeout(function () { locked = false; }, 350);
         answers[idx] = a[1];
         idx += 1;
         if (idx < QUESTIONS.length) renderQuestion(true); else renderResult();
@@ -86,7 +91,13 @@
     if (idx > 0) {
       var back = el("button", "quiz__back", "Назад");
       back.type = "button";
-      back.addEventListener("click", function () { idx -= 1; renderQuestion(true); });
+      back.addEventListener("click", function () {
+        if (locked || idx <= 0) return;
+        locked = true;
+        setTimeout(function () { locked = false; }, 350);
+        idx -= 1;
+        renderQuestion(true);
+      });
       body.appendChild(back);
     }
     if (focus) q.focus({ preventScroll: true });
@@ -95,7 +106,7 @@
   function renderResult() {
     body.textContent = "";
     setProgress(QUESTIONS.length);
-    var score = answers.filter(Boolean).length;
+    var score = answers.slice(0, QUESTIONS.length).filter(Boolean).length;
     var level, cls, text;
     if (score <= 3) { level = "Высокий риск"; cls = "result--high"; text = "Компанию можно взломать типовыми способами. Начните с пунктов ниже — большинство закрывается за несколько дней."; }
     else if (score <= 6) { level = "Средний риск"; cls = "result--mid"; text = "База есть, но есть слабые места, через которые чаще всего и взламывают малый бизнес."; }
@@ -103,7 +114,10 @@
 
     var wrap = el("div", "result " + cls);
     var sc = el("div", "result__score");
-    sc.appendChild(el("span", "result__num", score + "/" + QUESTIONS.length));
+    var numWrap = el("span");
+    numWrap.appendChild(el("span", "result__num", score + "/" + QUESTIONS.length));
+    numWrap.appendChild(el("span", "result__of", "защищено пунктов"));
+    sc.appendChild(numWrap);
     sc.appendChild(el("span", "result__level", level));
     wrap.appendChild(sc);
     wrap.appendChild(el("p", "result__text", text));
@@ -131,7 +145,7 @@
     actions.appendChild(wa);
     var again = el("button", "quiz__back", "Пройти заново");
     again.type = "button";
-    again.addEventListener("click", renderIntro);
+    again.addEventListener("click", function () { renderIntro(true); });
     actions.appendChild(again);
     wrap.appendChild(actions);
     body.appendChild(wrap);
@@ -139,7 +153,7 @@
     sc.focus({ preventScroll: true });
   }
 
-  if (body) renderIntro();
+  if (body) renderIntro(false);
 
   /* ---------- Links that preselect the form ---------- */
   document.querySelectorAll("[data-need]").forEach(function (a) {
@@ -154,8 +168,16 @@
   if (!form) return;
   var err = document.getElementById("f-err");
 
-  function clean(v, max) {
-    return String(v || "").replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+  // Removes control and invisible format characters (zero-width, bidi overrides, Hangul filler),
+  // optionally keeps line breaks, and cuts by code points so emoji are never split.
+  function clean(v, max, multiline) {
+    var s = String(v || "")
+      .replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF\u3164\u115F\u1160\u00AD]/g, "")
+      .replace(/\r\n?/g, "\n");
+    s = multiline
+      ? s.replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, " ").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n")
+      : s.replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ");
+    return Array.from(s.trim()).slice(0, max).join("").trim();
   }
 
   form.addEventListener("submit", function (e) {
@@ -164,8 +186,8 @@
     var name = clean(nameInput.value, 60);
     var biz = clean(form.elements.biz.value, 80);
     var need = clean(form.elements.need.value, 60);
-    var msg = clean(form.elements.msg.value, 500);
-    if (!name) {
+    var msg = clean(form.elements.msg.value, 500, true);
+    if (!/[\p{L}\p{N}]/u.test(name)) {
       err.hidden = false;
       nameInput.setAttribute("aria-invalid", "true");
       nameInput.focus();
